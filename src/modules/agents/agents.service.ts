@@ -671,7 +671,10 @@ export class AgentsService {
     const locked = await manager
       .getRepository(Agent)
       .createQueryBuilder('agent')
-      .setLock('pessimistic_write')
+      // NO KEY UPDATE still serialises editors, but lets rows that reference this
+      // one be written: under FOR UPDATE, a run or chat recording audit entries
+      // at the same moment deadlocks with this transaction (409).
+      .setLock('for_no_key_update')
       .where('agent.id = :agentId AND agent.organization_id = :organizationId', {
         agentId,
         organizationId,

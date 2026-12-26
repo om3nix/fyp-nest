@@ -667,7 +667,10 @@ export class WorkflowsService {
     const workflow = await manager
       .getRepository(Workflow)
       .createQueryBuilder('workflow')
-      .setLock('pessimistic_write')
+      // NO KEY UPDATE still serialises editors, but lets rows that reference this
+      // one be written: under FOR UPDATE, a run or chat recording audit entries
+      // at the same moment deadlocks with this transaction (409).
+      .setLock('for_no_key_update')
       .where('workflow.id = :workflowId AND workflow.organization_id = :organizationId', {
         workflowId,
         organizationId,

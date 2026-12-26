@@ -6,7 +6,8 @@ import { migrations } from './migrations';
 // The TypeORM CLI runs outside the Nest application context, so ConfigModule has
 // not loaded anything yet. Loading .env here keeps `npm run migration:run` and
 // the running server pointed at the same database.
-dotenv.config();
+// Same files and precedence as the application (app.module.ts).
+dotenv.config({ path: ['.env.local', '.env'], quiet: true });
 
 /**
  * Builds the connection options shared by the CLI and the Nest application.

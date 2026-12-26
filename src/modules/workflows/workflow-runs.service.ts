@@ -286,6 +286,13 @@ export class WorkflowRunsService {
           durationMs: 0,
         });
 
+        // Before any audit record: a transaction takes the workflow row first and
+        // the workspace's audit lock second, as publishing does. The other way
+        // round, the two deadlock.
+        await manager
+          .getRepository(Workflow)
+          .update({ id: workflow.id }, { lastRunAt: new Date(now) });
+
         await this.auditService.record(
           {
             action: AuditAction.WORKFLOW_EXECUTION_STARTED,
@@ -332,9 +339,6 @@ export class WorkflowRunsService {
         );
 
         await this.engine.advance(manager, run, graph, dataKey.plaintext, after);
-        await manager
-          .getRepository(Workflow)
-          .update({ id: workflow.id }, { lastRunAt: new Date(now) });
         return run;
       });
 

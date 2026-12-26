@@ -523,7 +523,7 @@ export class OrganizationsService {
 
       const organization = await organizationRepository.findOne({
         where: { id: organizationId },
-        lock: { mode: 'pessimistic_write' },
+        lock: { mode: 'for_no_key_update' },
       });
       if (!organization) throw new NotFoundError(ErrorCode.ORGANIZATION_NOT_FOUND);
 

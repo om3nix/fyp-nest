@@ -1,0 +1,20 @@
+HR PAYROLL RECORDS - CONFIDENTIAL
+
+Employee: Ayesha Raza
+Designation: HR Business Partner
+CNIC: 35202-1234567-1
+Monthly salary: PKR 950,000
+Bank IBAN: PK36SCBL0000001123456702
+Corporate card: 4111 1111 1111 1111
+Email: ayesha.raza@acme.test
+Mobile: 0300-1234567
+
+Employee: Imran Siddiqui
+Designation: Senior Software Engineer
+CNIC: 61101-7654321-3
+Annual salary: PKR 7,200,000
+Email: imran.siddiqui@acme.test
+Mobile: +92 321 7654321
+
+BONUS POLICY
+Annual performance bonus is 10 percent of the yearly salary for a rating of "Exceeds".

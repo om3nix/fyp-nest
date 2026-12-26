@@ -488,13 +488,14 @@ async function seedDemoWorkflows(
         toolIds: [
           builtinToolId('calculator'),
           builtinToolId('current_datetime'),
+          builtinToolId('database_query'),
           builtinToolId('send_email'),
         ],
         maxIterations: 4,
       },
     });
     await agents.setPublished(owner, operations.id, true);
-    logger.log('  agent: Operations Assistant (published; calculator, date, email)');
+    logger.log('  agent: Operations Assistant (published; calculator, date, database, email)');
   }
 
   const existing = new Set(

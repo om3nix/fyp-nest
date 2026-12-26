@@ -5,6 +5,7 @@ import { PrivacyModule } from '../privacy/privacy.module';
 import { BUILTIN_TOOLS, type BuiltinTool } from './builtins/builtin-tool';
 import { CalculatorTool } from './builtins/calculator.tool';
 import { CurrentDateTimeTool } from './builtins/current-datetime.tool';
+import { DatabaseQueryTool } from './builtins/database-query.tool';
 import { KnowledgeSearchTool } from './builtins/knowledge-search.tool';
 import { SendEmailTool } from './builtins/send-email.tool';
 import { ToolExecution } from './entities/tool-execution.entity';
@@ -31,11 +32,18 @@ import { ToolsController } from './tools.controller';
   providers: [
     CalculatorTool,
     CurrentDateTimeTool,
+    DatabaseQueryTool,
     KnowledgeSearchTool,
     SendEmailTool,
     {
       provide: BUILTIN_TOOLS,
-      inject: [CalculatorTool, CurrentDateTimeTool, KnowledgeSearchTool, SendEmailTool],
+      inject: [
+        CalculatorTool,
+        CurrentDateTimeTool,
+        DatabaseQueryTool,
+        KnowledgeSearchTool,
+        SendEmailTool,
+      ],
       useFactory: (...tools: BuiltinTool[]): BuiltinTool[] => tools,
     },
     HttpToolRunner,
