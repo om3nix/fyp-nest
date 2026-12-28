@@ -1,11 +1,12 @@
 /**
- * Local email inbox for the demo. Captures every email the platform sends;
- * nothing leaves this computer.
+ * The platform's outgoing mail server for the hosted demo. Mail to reserved test
+ * domains (such as @acme.test) can never be delivered, so it is kept here and shown
+ * in the web inbox. Everything else goes to the real mail provider and is not stored.
  *
  *   SMTP  127.0.0.1:1025
  *   Web   http://localhost:8025
  *
- * No dependencies. Messages are kept in data/mail so a restart keeps them.
+ * Without RELAY_PASS every email is kept here. Messages are kept in data/mail so a restart keeps them.
  */
 const net = require('node:net');
 const http = require('node:http');
@@ -15,11 +16,40 @@ const path = require('node:path');
 const DIR = path.join(__dirname, 'data', 'mail');
 fs.mkdirSync(DIR, { recursive: true });
 
+// ── Relay ───────────────────────────────────────────────────────────────────
+const relay = process.env.RELAY_PASS
+  ? require(process.env.NODEMAILER_PATH || 'nodemailer').createTransport({
+      host: process.env.RELAY_HOST || 'smtp.resend.com',
+      port: 465,
+      secure: true,
+      auth: { user: process.env.RELAY_USER || 'resend', pass: process.env.RELAY_PASS },
+      connectionTimeout: 10_000,
+      socketTimeout: 20_000,
+    })
+  : null;
+const undeliverable = (address) =>
+  /(@|\.)(test|example|invalid|localhost)$|@example\.(com|net|org)$/i.test(address);
+const addressOf = (line) => /<([^<>\s]*)>/.exec(line)?.[1] ?? '';
+
+/** Answers 250 only once the message is stored or the provider has accepted it. */
+async function deliver(raw, from, recipients) {
+  const real = relay ? recipients.filter((address) => !undeliverable(address)) : [];
+  if (real.length > 0) {
+    await relay.sendMail({ envelope: { from, to: real }, raw: Buffer.from(raw, 'latin1') });
+    console.log(`relayed 1 message to ${real.length} recipient(s)`);
+  }
+  if (real.length < recipients.length) {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    fs.writeFileSync(path.join(DIR, `${id}.eml`), raw, 'latin1');
+  }
+}
+
 // ── SMTP ────────────────────────────────────────────────────────────────────
 net
   .createServer((socket) => {
     let buffer = '';
     let inData = false;
+    let from = '';
     let to = [];
     const say = (line) => socket.write(`${line}\r\n`);
     socket.setEncoding('latin1');
@@ -34,9 +64,13 @@ net
           const raw = buffer.slice(0, end).replace(/\r\n\.\./g, '\r\n.');
           buffer = buffer.slice(end + 5);
           inData = false;
-          const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-          fs.writeFileSync(path.join(DIR, `${id}.eml`), raw, 'latin1');
-          say(`250 OK ${id}`);
+          deliver(raw, from, to).then(
+            () => say('250 OK'),
+            (error) => {
+              console.error('delivery failed:', error.message);
+              say('451 The message could not be delivered, try again later');
+            },
+          );
           continue;
         }
         const eol = buffer.indexOf('\r\n');
@@ -45,8 +79,8 @@ net
         buffer = buffer.slice(eol + 2);
         const verb = line.slice(0, 4).toUpperCase();
         if (verb === 'EHLO') say('250-localhost\r\n250 8BITMIME');
-        else if (verb === 'MAIL') (to = []), say('250 OK');
-        else if (verb === 'RCPT') to.push(line), say('250 OK');
+        else if (verb === 'MAIL') (from = addressOf(line)), (to = []), say('250 OK');
+        else if (verb === 'RCPT') to.push(addressOf(line)), say('250 OK');
         else if (verb === 'DATA') (inData = true), say('354 Go ahead');
         else if (verb === 'QUIT') return void socket.end('221 Bye\r\n');
         else say('250 OK');

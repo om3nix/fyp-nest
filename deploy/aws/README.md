@@ -11,7 +11,7 @@ Layout on the server (`/opt/agentvault`): the files of this folder, plus
 | `backend/` | this repository |
 | `frontend/` | the frontend build, made with `VITE_API_BASE_URL=/api/v1` |
 | `certs/data`, `certs/ai` | `ca.crt`, `server.crt`, `server.key` from `npm run generate:mtls -- --server-host postgres --server-host redis --server-host ai`; owned by uid 999 and 10001 |
-| `env/` | settings, never committed: `backend.env`, `postgres.env`, `redis.conf`, `qdrant.env`, `ai.env`, `caddy.env` (`SITE_HOST`, `OLD_HOST`, `INBOX_USER`, `INBOX_HASH`), `backup.key` |
+| `env/` | settings, never committed: `backend.env`, `postgres.env`, `redis.conf`, `qdrant.env`, `ai.env`, `inbox.env` (`RELAY_HOST`, `RELAY_USER`, `RELAY_PASS` of the mail provider; without them all mail stays in the inbox), `caddy.env` (`SITE_HOST`, `OLD_HOST`, `INBOX_USER`, `INBOX_HASH`), `backup.key` |
 
 ```sh
 docker build -t agentvault-ai backend/ai-service

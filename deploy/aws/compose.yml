@@ -31,11 +31,11 @@ services:
     volumes: ['./certs/ai:/certs:ro']
   inbox:
     <<: *base
-    image: node:22-slim
-    user: node
-    environment: { INBOX_HOST: 0.0.0.0 }
-    command: [node, /app/mail-inbox.cjs]
-    volumes: ['./inbox:/app']
+    image: agentvault-backend # for its nodemailer
+    env_file: [env/inbox.env]
+    environment: { INBOX_HOST: 0.0.0.0, NODEMAILER_PATH: /app/node_modules/nodemailer }
+    command: [node, /inbox/mail-inbox.cjs]
+    volumes: ['./inbox:/inbox']
   backend:
     <<: *base
     image: agentvault-backend
