@@ -41,6 +41,14 @@ RUN /opt/venv/bin/python -m app.models.download \
  && rm -rf /tmp/wheels \
  && find /srv/.models -name "*.lock" -delete
 
+# The Hugging Face cache links snapshot files into a shared blob store, and ONNX
+# Runtime refuses weights that resolve outside the model's own directory. Replace
+# the links with the real files, then drop the now unused blobs.
+RUN find /srv/.models -type l | while read -r link; do \
+        cp --remove-destination "$(readlink -f "$link")" "$link" || exit 1; \
+    done \
+ && find /srv/.models -type d -name blobs -prune -exec rm -rf {} +
+
 # ── Runtime ──────────────────────────────────────────────────────────────────
 FROM python:${PYTHON_VERSION}-slim
 

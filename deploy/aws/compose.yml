@@ -1,0 +1,55 @@
+name: agentvault
+x-base: &base
+  restart: unless-stopped
+  logging: { driver: json-file, options: { max-size: 20m, max-file: '3' } }
+
+# Only Caddy publishes ports. Everything else is reachable inside this network only.
+services:
+  postgres:
+    <<: *base
+    image: postgres:18
+    env_file: [env/postgres.env]
+    command: [postgres, -c, ssl=on, -c, ssl_cert_file=/certs/server.crt, -c, ssl_key_file=/certs/server.key, -c, max_connections=100, -c, shared_buffers=512MB]
+    volumes: [pg:/var/lib/postgresql, ./certs/data:/certs:ro]
+    healthcheck: { test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'], interval: 5s, retries: 20 }
+  redis:
+    <<: *base
+    image: redis:8
+    user: '999:999'
+    command: [redis-server, /etc/redis.conf]
+    volumes: [redis:/data, ./env/redis.conf:/etc/redis.conf:ro, ./certs/data:/certs:ro]
+  qdrant:
+    <<: *base
+    image: qdrant/qdrant:v1.21.0
+    env_file: [env/qdrant.env]
+    volumes: [qdrant:/qdrant/storage]
+  ai:
+    <<: *base
+    image: agentvault-ai
+    env_file: [env/ai.env]
+    command: [sh, -c, 'exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --timeout-keep-alive 75 --no-access-log --ssl-certfile /certs/server.crt --ssl-keyfile /certs/server.key --ssl-ca-certs /certs/ca.crt --ssl-cert-reqs 2']
+    volumes: ['./certs/ai:/certs:ro']
+  inbox:
+    <<: *base
+    image: node:22-slim
+    user: node
+    environment: { INBOX_HOST: 0.0.0.0 }
+    command: [node, /app/mail-inbox.cjs]
+    volumes: ['./inbox:/app']
+  backend:
+    <<: *base
+    image: agentvault-backend
+    build: { context: ., dockerfile: Dockerfile.backend }
+    volumes: ['./env/backend.env:/app/.env:ro']
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      qdrant: { condition: service_started }
+      ai: { condition: service_started }
+  caddy:
+    <<: *base
+    image: caddy:2
+    ports: ['80:80', '443:443', '443:443/udp']
+    env_file: [env/caddy.env]
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', './frontend:/srv:ro', 'caddy:/data']
+volumes: { pg: {}, redis: {}, qdrant: {}, caddy: {} }

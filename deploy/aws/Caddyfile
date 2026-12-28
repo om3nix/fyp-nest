@@ -1,0 +1,36 @@
+{$SITE_HOST} {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	@backend path /api/* /realtime /realtime/* /health /health/* /docs /docs/* /docs-json
+	handle @backend {
+		reverse_proxy backend:3000 {
+			flush_interval -1
+		}
+	}
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@page not path /assets/*
+		header @page Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+inbox.{$OLD_HOST} {
+	basic_auth {
+		{$INBOX_USER} {$INBOX_HASH}
+	}
+	reverse_proxy inbox:8025
+}
+
+# The first address: keep old links working.
+{$OLD_HOST} {
+	redir https://{$SITE_HOST}{uri} permanent
+}

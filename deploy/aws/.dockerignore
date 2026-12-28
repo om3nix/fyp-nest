@@ -1,0 +1,7 @@
+backend/ai-service
+backend/docs
+backend/node_modules
+backend/dist
+certs
+env
+frontend
