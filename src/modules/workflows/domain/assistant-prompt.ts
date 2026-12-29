@@ -27,8 +27,8 @@ export function assistantSystemPrompt(
 
     `STEP TYPES (always write "type")
 {"type":"trigger","id":"trigger"}: first, exactly one. Gives the text the run was started with: {{input.input}}
-{"type":"agent","id","label","agent":"a1","prompt","fields"}: an AI that reads, writes, decides or summarises. Optional "fields" makes it return data other steps can read, e.g. {"department":["IT","HR"],"title":"string","urgent":"boolean"}. Without fields it returns text.
-{"type":"tool","id","label","tool":"t1","args":{}}: runs a tool. Fill every required arg, using templates.
+{"type":"agent","id","label","agent":"a1","prompt","fields"}: an AI that reads, writes, decides or summarises. It only returns text: whatever its name says, it can NOT send an email, open a ticket or do anything else. Optional "fields" makes it return data other steps can read, e.g. {"department":["IT","HR"],"title":"string","urgent":"boolean"}. Without fields it returns text.
+{"type":"tool","id","label","tool":"t1","args":{}}: runs a tool. The only step that acts: every email is a send_email tool step. Fill every required arg with real content from earlier steps, e.g. "title":"{{sorter.title}}", never with the tool's name.
 {"type":"retrieval","id","label","query","kbs":["k1"]}: searches documents. Only an agent may use its result, by {{id}} in its prompt.
 {"type":"condition","id","label","rules":[{"id":"it","value":"{{sorter.department}}","operator":"equals","operand":"IT"}]}: branches. Outcomes: each rule id, and else. Operators: equals not_equals contains gt gte lt lte is_true is_false is_empty.
 {"type":"approval","id","label","message"}: a person approves first. Outcomes: approved, rejected.
@@ -64,7 +64,7 @@ export function assistantSystemPrompt(
         .filter((tool) => tool.usable)
         .map(
           (tool) =>
-            `${tool.key}: ${tool.name}(${signature(tool.parameters)}) - ${tool.about}` +
+            `${tool.key}: ${tool.name}(${signature(tool.parameters)}) - "${tool.displayName}": ${tool.about}` +
             `${tool.sideEffects ? ' [ACTS]' : ''}${tool.external ? ' [OUTSIDE]' : ''}${tool.noPersonalData ? ' [NO PERSONAL DATA]' : ''}`,
         ),
       'none',

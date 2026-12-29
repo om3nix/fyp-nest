@@ -253,6 +253,7 @@ export class WorkflowAssistantService {
         key: `t${index + 1}`,
         id: tool.id,
         name: tool.name,
+        displayName: tool.displayName,
         about: oneLine(tool.description, 140),
         parameters: tool.parameters,
         external: tool.resultIntegrity === Integrity.EXTERNAL,

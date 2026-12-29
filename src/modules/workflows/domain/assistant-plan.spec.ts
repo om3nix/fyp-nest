@@ -35,6 +35,7 @@ const catalogue: AssistantCatalogue = {
       key: 't1',
       id: JIRA,
       name: 'create_jira_ticket',
+      displayName: 'Create Jira ticket',
       about: 'Opens a ticket',
       parameters: {
         type: 'object',
@@ -50,6 +51,7 @@ const catalogue: AssistantCatalogue = {
       key: 't2',
       id: EMAIL,
       name: 'send_email',
+      displayName: 'Send email to a member',
       about: 'Emails a member',
       parameters: {
         type: 'object',
@@ -487,6 +489,82 @@ describe('workflow assistant plans', () => {
     expect(parsePlan('Sure!\n```json\n{"reply":"hi"}\n```')).toEqual({ reply: 'hi' });
     expect(parsePlan('no json here')).toBeNull();
     expect(compile({ reply: 'hi' })).toMatchObject({ reply: 'hi', graph: null });
+  });
+
+  it('reports an agent that would only claim to have sent an email', () => {
+    const plan = (prompt: string, more: unknown[] = []) =>
+      compile({
+        steps: [
+          { type: 'trigger', id: 'trigger' },
+          { type: 'agent', id: 'mail', agent: 'a1', prompt },
+          ...more,
+          { type: 'output', id: 'output' },
+        ],
+      }).problems.join(' ');
+    for (const prompt of [
+      'Email Sana that the IT ticket was created.',
+      'Send an email to Sana.',
+      'Sana ko email karo',
+    ])
+      expect(plan(prompt)).toContain('nothing is sent');
+    for (const prompt of ['Email text: {{input.input}}', 'Read the email and sort it.'])
+      expect(plan(prompt)).not.toContain('nothing is sent');
+    const send = {
+      type: 'tool',
+      id: 'send',
+      tool: 't2',
+      args: { to: '@m1', subject: 'Hi', body: '{{mail}}' },
+    };
+    expect(plan('Send a kind note to Sana.', [send])).not.toContain('nothing is sent');
+  });
+
+  it('leaves an outside result out of a sentence that reads well without it', () => {
+    const plan = compile({
+      steps: [
+        { type: 'trigger', id: 'trigger' },
+        {
+          type: 'agent',
+          id: 'sorter',
+          agent: 'a1',
+          prompt: 'x',
+          fields: { title: 'string' },
+        },
+        {
+          type: 'tool',
+          id: 'ticket',
+          tool: 't1',
+          args: { title: '{{sorter.title}}', details: 'x' },
+        },
+        {
+          type: 'tool',
+          id: 'mail',
+          tool: 't2',
+          args: {
+            to: '@m1',
+            subject: 'Done',
+            body: 'Ticket {{ticket}} created for: {{sorter.title}}',
+          },
+        },
+        { type: 'output', id: 'output' },
+      ],
+    });
+    expect(plan.problems).toEqual([]);
+    expect(node(plan, 'mail')?.data).toMatchObject({
+      arguments: { body: 'Ticket created for: {{nodes.sorter.output.title}}' },
+    });
+  });
+
+  it('reports a ticket titled with the name of its tool', () => {
+    const problems = (title: string) =>
+      compile({
+        steps: [
+          { type: 'trigger', id: 'trigger' },
+          { type: 'tool', id: 'ticket', tool: 't1', args: { title, details: 'x' } },
+          { type: 'output', id: 'output' },
+        ],
+      }).problems.join(' ');
+    expect(problems('Create Jira ticket')).toContain('only the name of the tool');
+    expect(problems('Printer broken')).not.toContain('only the name of the tool');
   });
 
   it('survives nonsense without throwing', () => {

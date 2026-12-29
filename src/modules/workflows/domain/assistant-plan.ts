@@ -40,6 +40,8 @@ export interface CatalogueTool {
   key: string;
   id: string;
   name: string;
+  /** What people call it on screen. */
+  displayName: string;
   about: string;
   parameters: JsonSchema;
   /** Its result is content from outside the platform. */
@@ -287,6 +289,8 @@ export function compilePlan(
   settleMixedBranches(nodes, edges, kept, problems);
   forgiveSkippedSteps(nodes, edges, triggerId);
   flagExternalActions(nodes, externalTools, catalogue, problems);
+  flagPretendedActions(nodes, problems);
+  flagToolNamesAsContent(nodes, catalogue, problems);
   keepUnmentionedSettings(nodes, previous);
   layout(nodes, edges);
 
@@ -1077,7 +1081,11 @@ function replaceStep(
   }
 }
 
-/** A run refuses to act on content from outside, so a plan that would is a mistake now. */
+/**
+ * A run refuses to act on content from outside. Where that content is only a
+ * detail in a sentence ("Ticket … created for: printer"), it is left out; where
+ * it is the whole value, the plan is a mistake now.
+ */
 function flagExternalActions(
   nodes: readonly WorkflowNode[],
   externalTools: ReadonlySet<string>,
@@ -1088,6 +1096,17 @@ function flagExternalActions(
     if (node.type !== 'tool') continue;
     const tool = catalogue.tools.find((item) => item.id === node.data.toolId);
     if (!tool?.sideEffects) continue;
+    node.data.arguments = rewrite(node.data.arguments, (value) => {
+      const without = value.replace(REFERENCE, (match, step: string) =>
+        externalTools.has(step) ? '' : match,
+      );
+      if (without === value) return value;
+      const kept = without
+        .replace(/\(\s*\)|["'“”]\s*["'“”]/g, '')
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+      return /[\p{L}\p{N}]{3}/u.test(kept) ? kept : value;
+    }) as typeof node.data.arguments;
     const source = JSON.stringify(node.data.arguments);
     for (const id of externalTools) {
       if (id !== node.id && source.includes(`{{nodes.${id}.output`))
@@ -1096,6 +1115,54 @@ function flagExternalActions(
             'Do not use that result in its args.',
         );
     }
+  }
+}
+
+const ORDERS_AN_EMAIL =
+  /^\s*(?:please\s+)?(?:send\b|(?:e-?mail|notify|message)\s+(?!is\b|was\b|text\b|body\b|content\b|below\b))|\be-?mail\s+(?:karo|kardo|kar\s?do|krdo|kr\s?do|bhejo|bhej\s?do)\b/i;
+
+/**
+ * An agent that is told to send something, but may not use tools, can only
+ * claim that it did: the run would go green and nobody would hear anything.
+ * Text that a tool step goes on to send is a draft, and fine.
+ */
+function flagPretendedActions(nodes: readonly WorkflowNode[], problems: string[]): void {
+  const sent = JSON.stringify(
+    nodes.filter((node) => node.type === 'tool').map((node) => node.data),
+  );
+  for (const node of nodes) {
+    if (node.type !== 'agent' || node.data.useTools === true) continue;
+    if (sent.includes(`{{nodes.${node.id}.output`)) continue;
+    if (ORDERS_AN_EMAIL.test(text(node.data.prompt, 4_000)))
+      problems.push(
+        `Step "${node.id}" is an agent, so it only writes text and nothing is sent. Make it a tool step that uses send_email.`,
+      );
+  }
+}
+
+/** A ticket titled with the name of the tool that opens it says nothing. */
+function flagToolNamesAsContent(
+  nodes: readonly WorkflowNode[],
+  catalogue: AssistantCatalogue,
+  problems: string[],
+): void {
+  const plain = (value: string) =>
+    value
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  for (const node of nodes) {
+    if (node.type !== 'tool') continue;
+    const tool = catalogue.tools.find((item) => item.id === node.data.toolId);
+    if (!tool || !isObject(node.data.arguments)) continue;
+    for (const [name, value] of Object.entries(node.data.arguments))
+      if (
+        typeof value === 'string' &&
+        [plain(tool.name), plain(tool.displayName)].includes(plain(value))
+      )
+        problems.push(
+          `The "${name}" of step "${node.id}" is only the name of the tool. Fill it from an earlier step.`,
+        );
   }
 }
 
