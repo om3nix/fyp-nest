@@ -554,6 +554,64 @@ describe('workflow assistant plans', () => {
     });
   });
 
+  it('drops the label of an outside result along with it', () => {
+    const plan = compile({
+      steps: [
+        { type: 'trigger', id: 'trigger' },
+        {
+          type: 'agent',
+          id: 'sorter',
+          agent: 'a1',
+          prompt: 'x',
+          fields: { title: 'string' },
+        },
+        {
+          type: 'tool',
+          id: 'ticket',
+          tool: 't1',
+          args: { title: '{{sorter.title}}', details: 'x' },
+        },
+        {
+          type: 'tool',
+          id: 'mail',
+          tool: 't2',
+          args: {
+            to: '@m1',
+            subject: 'Done',
+            body: 'Your ticket was created. Title: {{sorter.title}}. Ticket number: {{ticket}}.',
+          },
+        },
+        { type: 'output', id: 'output' },
+      ],
+    });
+    expect(node(plan, 'mail')?.data).toMatchObject({
+      arguments: {
+        body: 'Your ticket was created. Title: {{nodes.sorter.output.title}}.',
+      },
+    });
+  });
+
+  it('gives an agent the text it is told to read', () => {
+    const plan = compile({
+      steps: [
+        { type: 'trigger', id: 'trigger' },
+        { type: 'agent', id: 'sorter', agent: 'a1', prompt: 'Read the email and sort it.' },
+        { type: 'agent', id: 'writer', agent: 'a1', prompt: 'Write a reply.' },
+        { type: 'agent', id: 'last', agent: 'a1', prompt: 'Shorten {{writer}}' },
+        { type: 'output', id: 'output' },
+      ],
+    });
+    expect(node(plan, 'sorter')?.data).toMatchObject({
+      prompt: 'Read the email and sort it.\n\n{{input.input}}',
+    });
+    expect(node(plan, 'writer')?.data).toMatchObject({
+      prompt: 'Write a reply.\n\n{{input.input}}\n\n{{nodes.sorter.output}}',
+    });
+    expect(node(plan, 'last')?.data).toMatchObject({
+      prompt: 'Shorten {{nodes.writer.output}}',
+    });
+  });
+
   it('reports a ticket titled with the name of its tool', () => {
     const problems = (title: string) =>
       compile({

@@ -287,6 +287,7 @@ export function compilePlan(
     dropBypassed(nodes, edges, current, kept, triggerId);
   }
   settleMixedBranches(nodes, edges, kept, problems);
+  supplyMissingInput(nodes, edges);
   forgiveSkippedSteps(nodes, edges, triggerId);
   flagExternalActions(nodes, externalTools, catalogue, problems);
   flagPretendedActions(nodes, problems);
@@ -969,6 +970,33 @@ function declareReadFields(nodes: WorkflowNode[]): void {
 }
 
 /**
+ * "Read the email and …" without the email: a prompt that reads nothing gives
+ * the model nothing to work on, and it answers anyway. Such a step gets the
+ * text the run started with, and what the step before it found or wrote.
+ */
+function supplyMissingInput(
+  nodes: readonly WorkflowNode[],
+  edges: readonly WorkflowEdge[],
+): void {
+  for (const node of nodes) {
+    if (node.type !== 'agent' && node.type !== 'supervisor') continue;
+    const text = node.type === 'agent' ? node.data.prompt : node.data.goal;
+    if (!text || text.includes('{{')) continue;
+    const incoming = edges.filter((edge) => edge.target === node.id && !edge.data?.loop);
+    const before = nodes.find((item) => item.id === incoming[0]?.source);
+    const reads =
+      incoming.length === 1 &&
+      before &&
+      ['agent', 'supervisor', 'retrieval'].includes(before.type)
+        ? `\n\n{{nodes.${before.id}.output}}`
+        : '';
+    const supplied = `${text}\n\n{{input.input}}${reads}`;
+    if (node.type === 'agent') node.data.prompt = supplied;
+    else node.data.goal = supplied;
+  }
+}
+
+/**
  * After a branch, a step may read from another that did not run. Such a
  * reference renders as nothing rather than failing the run.
  */
@@ -1097,13 +1125,18 @@ function flagExternalActions(
     const tool = catalogue.tools.find((item) => item.id === node.data.toolId);
     if (!tool?.sideEffects) continue;
     node.data.arguments = rewrite(node.data.arguments, (value) => {
-      const without = value.replace(REFERENCE, (match, step: string) =>
-        externalTools.has(step) ? '' : match,
+      // With its label, if it has one: "Ticket number: {{ticket}}."
+      const without = value.replace(
+        /((?:^|(?<=[.!?\n]\s{0,3}))[^.!?:{}\n]{1,40}:\s*)?\{\{nodes\.([A-Za-z0-9_-]+)\.output(?:\.[A-Za-z0-9_-]+)*\??\}\}/g,
+        (match, _label: string | undefined, step: string) =>
+          externalTools.has(step) ? '' : match,
       );
       if (without === value) return value;
       const kept = without
         .replace(/\(\s*\)|["'“”]\s*["'“”]/g, '')
         .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\s+([.,;!?])/g, '$1')
+        .replace(/([.!?])[.,;]+/g, '$1')
         .trim();
       return /[\p{L}\p{N}]{3}/u.test(kept) ? kept : value;
     }) as typeof node.data.arguments;

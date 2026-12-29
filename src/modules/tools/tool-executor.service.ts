@@ -36,6 +36,7 @@ import {
   type HttpToolConfig,
   type ToolDescriptor,
 } from './domain/tool-definition';
+import { suppliedTexts } from './domain/egress-text';
 import {
   ToolDenialReason,
   ToolExecution,
@@ -527,12 +528,12 @@ export class ToolExecutorService {
   ): Promise<string | null> {
     if (tool.dataPolicy.piiArguments === 'unmask') return null;
 
-    const outgoing = [
+    const envelope = [
       decodeURIComponentSafe(request.url.pathname),
       decodeURIComponentSafe(request.url.search),
       ...Object.values(request.headers),
-      request.body ?? '',
-    ].join('\n');
+    ];
+    const outgoing = [...envelope, request.body ?? ''].join('\n');
 
     let types: string[];
     if (context.session) {
@@ -545,7 +546,9 @@ export class ToolExecutorService {
       types = (
         await this.redaction.detectTypes({
           organizationId: context.principal.organizationId,
-          texts: [outgoing],
+          texts: [
+            [...envelope, ...suppliedTexts(request.body, tool.http?.body)].join('\n'),
+          ],
           purpose: 'tool-egress',
           signal,
         })

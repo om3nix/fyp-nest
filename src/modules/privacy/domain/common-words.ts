@@ -66,8 +66,24 @@ const COMMON_ACRONYMS: ReadonlySet<string> = new Set(
 
 const WORD = /[\p{L}\p{M}\p{N}'’]+/gu;
 
+/**
+ * Office things the detector takes for companies at the start of a title
+ * ("Laptop not turning on"). Nobody is called any of these, in any case.
+ */
+const OFFICE_NOUNS: ReadonlySet<string> = new Set(
+  `
+  laptop computer desktop pc printer scanner monitor keyboard mouse screen charger battery projector wifi internet
+  network server software hardware password login email ticket vpn meeting client leave leaves salary payroll payslip
+  policy department provided issue request
+  `
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
+export const isOfficeNoun = (word: string) => OFFICE_NOUNS.has(word.toLowerCase());
+
 /** Only as written in passing: "Sahi" with a capital may well be someone. */
-const isCommon = (word: string) => COMMON_WORDS.has(word) || COMMON_ACRONYMS.has(word);
+const isCommonWord = (word: string) => COMMON_WORDS.has(word) || COMMON_ACRONYMS.has(word);
 
 /**
  * Narrows the name detector's findings to the words that could be names.
@@ -76,6 +92,7 @@ const isCommon = (word: string) => COMMON_WORDS.has(word) || COMMON_ACRONYMS.has
 export function withoutCommonWords(
   text: string,
   spans: readonly DetectedSpan[],
+  isCommon: (word: string) => boolean = isCommonWord,
 ): DetectedSpan[] {
   return spans.flatMap((span) => {
     if (span.source !== 'ner') return [span];

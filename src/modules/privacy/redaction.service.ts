@@ -4,7 +4,7 @@ import { AuditAction, AuditStatus } from '../../common/enums/audit-action.enum';
 import { ErrorCode } from '../../common/enums/error-code.enum';
 import { AppException } from '../../common/exceptions/app.exception';
 import { AuditService } from '../audit/audit.service';
-import { withoutCommonWords } from './domain/common-words';
+import { isOfficeNoun, withoutCommonWords } from './domain/common-words';
 import {
   MaskingSession,
   prepareText,
@@ -263,7 +263,10 @@ export class RedactionService {
     const detection = await this.detectOrRefuse(request, prepared, policy);
     const session = new MaskingSession(maskingPolicyFor(policy));
     try {
-      const masked = session.mask(prepared, detection.spans);
+      const spans = detection.spans.map((found, index) =>
+        withoutCommonWords(prepared[index].text, found, isOfficeNoun),
+      );
+      const masked = session.mask(prepared, spans);
       const types = new Set<string>();
       for (const segment of masked)
         for (const span of segment.spans) types.add(span.entityType);

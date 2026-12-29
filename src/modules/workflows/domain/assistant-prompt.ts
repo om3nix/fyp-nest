@@ -37,6 +37,7 @@ export function assistantSystemPrompt(
 
     `RULES
 - Links are ["from","to"], or ["from:outcome","to"] after condition, approval and supervisor.
+- An agent sees only its prompt. One that reads the email must have {{input.input}} in its prompt.
 - Templates: {{input.input}}, {{stepId}} for a step's text, {{stepId.field}} for a field. Only from earlier steps. Nothing else is allowed inside {{ }}.
 - To branch on something, an agent comes first and its step MUST declare "fields"; then the condition.
 - After a join, every following step runs whichever branch was taken. Only let branches share a step if all that follows is the same for them; otherwise give each branch its own steps.

@@ -1,4 +1,4 @@
-import { withoutCommonWords } from './common-words';
+import { isOfficeNoun, withoutCommonWords } from './common-words';
 import type { DetectedSpan } from './spans';
 
 const find = (text: string, part: string, source: DetectedSpan['source'] = 'ner') => ({
@@ -45,5 +45,15 @@ describe('withoutCommonWords', () => {
     const text = 'Ayesha Raza-Khan';
     const span = find(text, text);
     expect(withoutCommonWords(text, [span])).toEqual([span]);
+  });
+
+  it('releases only office things from what a tool sends', () => {
+    const left = (text: string, part: string) =>
+      withoutCommonWords(text, [find(text, part)], isOfficeNoun).map((span) =>
+        text.slice(span.start, span.end),
+      );
+    expect(left('Laptop not turning on', 'Laptop')).toEqual([]);
+    expect(left('Laptop Ahmed Raza', 'Laptop Ahmed Raza')).toEqual(['Ahmed Raza']);
+    expect(left('sara needs a laptop', 'sara')).toEqual(['sara']);
   });
 });
