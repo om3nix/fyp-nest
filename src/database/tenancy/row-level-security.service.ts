@@ -121,6 +121,25 @@ export class RowLevelSecurityService implements OnModuleInit, OnApplicationBoots
       this.logger.log(
         `Row-level security in force: ${status.policies} policies, role ${status.role}.`,
       );
+    await this.warnAboutPrivilegedLogin();
+  }
+
+  /** `SET ROLE` can be undone, so the login itself should hold no more than the role. */
+  private async warnAboutPrivilegedLogin(): Promise<void> {
+    try {
+      const [login]: Array<{ name: string; superuser: boolean }> =
+        await this.dataSource.query(
+          `SELECT rolname AS name, rolsuper AS superuser FROM pg_roles WHERE rolname = session_user`,
+        );
+      if (login?.superuser) {
+        this.logger.warn(
+          `The API connects as "${login.name}", a superuser. Use the limited login from ` +
+            'scripts/create-app-login.sql, and keep this one for migrations.',
+        );
+      }
+    } catch {
+      // Advice only: it must never stop the API from starting.
+    }
   }
 
   /** The tenant a checkout made now would be bound to. */

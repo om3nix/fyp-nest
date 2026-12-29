@@ -674,7 +674,12 @@ async function main(): Promise<void> {
       `UPDATE agent_versions SET change_note = 'tampered' WHERE agent_id = $1`,
       [hrAgent],
     ),
-    /append-only/,
+    /append-only|permission denied/,
+  );
+  // Deleting an agent hides it; the row itself cannot be deleted, by any role.
+  await assert.rejects(
+    dataSource.query(`DELETE FROM agents WHERE id = $1`, [hrAgent]),
+    /blocked to protect the data|permission denied/,
   );
   const [{ versions }]: Array<{ versions: number[] }> = await dataSource.query(
     `SELECT array_agg(DISTINCT agent_version) AS versions FROM conversation_messages WHERE conversation_id = $1`,
