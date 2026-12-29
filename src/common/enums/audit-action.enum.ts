@@ -136,6 +136,8 @@ export enum AuditAction {
   WORKFLOW_EXECUTION_DEAD_LETTERED = 'workflow.execution.dead_lettered',
   TOOL_EXECUTED = 'tool.executed',
   TOOL_EXECUTION_DENIED = 'tool.execution.denied',
+  /** The canvas assistant proposed a definition. Saving it is recorded separately. */
+  WORKFLOW_ASSISTED = 'workflow.assisted',
   /** Published, so that runs may start. */
   WORKFLOW_PUBLISHED = 'workflow.published',
   WORKFLOW_ARCHIVED = 'workflow.archived',

@@ -32,6 +32,7 @@ import {
   RequireAnyPermission,
   RequirePermissions,
   ThrottlePolicy,
+  TimeoutBudget,
 } from '../../common/decorators/auth.decorators';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { AuthType } from '../../common/enums/auth-type.enum';
@@ -42,6 +43,7 @@ import type { AccessPrincipal } from '../knowledge/domain/access';
 import { CurrentAccessPrincipal } from '../knowledge/knowledge.decorators';
 import { NODE_CATALOGUE, type NodeTypeDescriptor } from './domain/node-catalogue';
 import {
+  AssistWorkflowDto,
   CreateWorkflowDto,
   ListWorkflowsQueryDto,
   PublishWorkflowDto,
@@ -52,10 +54,12 @@ import {
   UpdateWorkflowDto,
   ValidateWorkflowDto,
   ValidationReportDto,
+  WorkflowAssistanceDto,
   WorkflowDto,
   WorkflowSummaryDto,
   WorkflowVersionDto,
 } from './dto/workflow.dto';
+import { WorkflowAssistantService } from './workflow-assistant.service';
 import { WorkflowRunsService } from './workflow-runs.service';
 import { WorkflowsService } from './workflows.service';
 
@@ -74,6 +78,7 @@ export class WorkflowsController {
   constructor(
     private readonly workflows: WorkflowsService,
     private readonly runs: WorkflowRunsService,
+    private readonly assistant: WorkflowAssistantService,
   ) {}
 
   @Get()
@@ -124,6 +129,29 @@ export class WorkflowsController {
       warnings: report.warnings,
       stepBound: report.compiled?.stepBound ?? null,
     };
+  }
+
+  @Post('assist')
+  @Auth(AuthType.Bearer)
+  @RequirePermissions('workflow:update', 'llm:invoke')
+  @ThrottlePolicy(THROTTLE_POLICY.INFERENCE)
+  @TimeoutBudget('inference')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Design a workflow from a description',
+    description:
+      'Describe a workflow, or a change to the one on the canvas, in any language. Returns a ' +
+      'checked graph for the canvas to draw. Nothing is saved: agents the graph needs that do ' +
+      'not exist are listed in `newAgents`, each with a stand-in id used in the graph.',
+  })
+  @ApiEnvelopedResponse(WorkflowAssistanceDto)
+  @ApiErrorResponse(502, [ErrorCode.WORKFLOW_ASSISTANT_FAILED])
+  @ApiStandardErrors()
+  assist(
+    @CurrentAccessPrincipal() principal: AccessPrincipal,
+    @Body() dto: AssistWorkflowDto,
+  ): Promise<WorkflowAssistanceDto> {
+    return this.assistant.assist(principal, dto);
   }
 
   @Post()

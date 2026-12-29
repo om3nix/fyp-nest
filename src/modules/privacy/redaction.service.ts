@@ -4,6 +4,7 @@ import { AuditAction, AuditStatus } from '../../common/enums/audit-action.enum';
 import { ErrorCode } from '../../common/enums/error-code.enum';
 import { AppException } from '../../common/exceptions/app.exception';
 import { AuditService } from '../audit/audit.service';
+import { withoutCommonWords } from './domain/common-words';
 import {
   MaskingSession,
   prepareText,
@@ -52,6 +53,11 @@ export interface RedactionRequest {
   policy?: EffectivePiiPolicy;
   /** Recorded if detection fails, e.g. `agent-turn`, `direct-chat`, `supervision`. */
   purpose: string;
+  /**
+   * Leave everyday words readable when the name detector takes them for names
+   * (`domain/common-words.ts`). For instructions, whose meaning must survive.
+   */
+  keepCommonWords?: boolean;
   signal?: AbortSignal;
 }
 
@@ -164,7 +170,14 @@ export class RedactionService {
     const session = new MaskingSession(maskingPolicyFor(policy));
     let segments: MaskedSegment[];
     try {
-      segments = session.mask(prepared, detection.spans);
+      segments = session.mask(
+        prepared,
+        request.keepCommonWords
+          ? detection.spans.map((spans, index) =>
+              withoutCommonWords(prepared[index].text, spans),
+            )
+          : detection.spans,
+      );
     } catch (error) {
       session.destroy();
       throw error;

@@ -222,6 +222,7 @@ export enum ErrorCode {
   WORKFLOW_NO_OUTPUT = 'WORKFLOW_NO_OUTPUT',
   WORKFLOW_OUTPUT_INVALID = 'WORKFLOW_OUTPUT_INVALID',
   WORKFLOW_ROUTING_FAILED = 'WORKFLOW_ROUTING_FAILED',
+  WORKFLOW_ASSISTANT_FAILED = 'WORKFLOW_ASSISTANT_FAILED',
   WORKFLOW_TEMPLATE_ERROR = 'WORKFLOW_TEMPLATE_ERROR',
   WORKFLOW_PRINCIPAL_REVOKED = 'WORKFLOW_PRINCIPAL_REVOKED',
   WORKFLOW_DEPENDENCY_UNAVAILABLE = 'WORKFLOW_DEPENDENCY_UNAVAILABLE',
@@ -477,6 +478,8 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   [ErrorCode.WORKFLOW_OUTPUT_INVALID]:
     'An agent’s structured output did not match the schema the workflow expects.',
   [ErrorCode.WORKFLOW_ROUTING_FAILED]: 'The supervisor could not decide the next step.',
+  [ErrorCode.WORKFLOW_ASSISTANT_FAILED]:
+    'The assistant could not design this workflow. Try describing it in smaller parts.',
   [ErrorCode.WORKFLOW_TEMPLATE_ERROR]: 'A step’s input template could not be rendered.',
   [ErrorCode.WORKFLOW_PRINCIPAL_REVOKED]:
     'The run was stopped because the member who started it no longer has access.',

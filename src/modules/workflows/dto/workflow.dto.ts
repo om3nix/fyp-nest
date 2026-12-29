@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsIn,
@@ -177,6 +179,74 @@ export class ValidationReportDto {
   @ApiProperty({ type: [GraphIssueDto] }) warnings: GraphIssueDto[];
   @ApiProperty({ nullable: true, description: 'Worst-case steps a run can schedule.' })
   stepBound: number | null;
+}
+
+// ── The assistant ───────────────────────────────────────────────────────────
+
+export class AssistantTurnDto {
+  @ApiProperty({ enum: ['user', 'assistant'] })
+  @IsIn(['user', 'assistant'])
+  role: 'user' | 'assistant';
+
+  @ApiProperty({ maxLength: 2000 })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2_000)
+  content: string;
+}
+
+export class AssistWorkflowDto {
+  @ApiProperty({
+    maxLength: 4000,
+    example: 'Read a support email, decide the department, and open a Jira ticket.',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4_000)
+  @Trim()
+  prompt: string;
+
+  @ApiPropertyOptional({
+    description: 'The canvas as it stands, to change rather than replace.',
+  })
+  @IsOptionalNotNull()
+  @IsObject()
+  graph?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    type: [AssistantTurnDto],
+    description: 'Earlier turns, oldest first.',
+  })
+  @IsOptionalNotNull()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => AssistantTurnDto)
+  history?: AssistantTurnDto[];
+}
+
+export class ProposedAgentDto {
+  @ApiProperty({ format: 'uuid', description: 'Stands in for the agent in the graph.' })
+  id: string;
+  @ApiProperty() name: string;
+  @ApiProperty() role: string;
+  @ApiProperty() instructions: string;
+  @ApiProperty({ type: [String] }) knowledgeBaseIds: string[];
+}
+
+export class WorkflowAssistanceDto {
+  @ApiProperty({ description: 'What to tell the person, in their language.' })
+  reply: string;
+  @ApiProperty({ nullable: true, description: 'Null when the reply is the whole answer.' })
+  graph: Record<string, unknown> | null;
+  @ApiProperty({ type: [ProposedAgentDto] }) newAgents: ProposedAgentDto[];
+  @ApiProperty({ type: [String], description: 'Needed, but not in this workspace.' })
+  missing: string[];
+  @ApiProperty() valid: boolean;
+  @ApiProperty({ type: [GraphIssueDto] }) errors: GraphIssueDto[];
+  @ApiProperty({ type: [GraphIssueDto] }) warnings: GraphIssueDto[];
+  @ApiProperty() model: string;
+  @ApiProperty() usage: { promptTokens: number; completionTokens: number };
 }
 
 export class WorkflowVersionDto {

@@ -18,6 +18,7 @@ import { WorkflowStep } from './entities/workflow-step.entity';
 import { WorkflowVersion } from './entities/workflow-version.entity';
 import { RunCryptoService } from './run-crypto.service';
 import { RunPrincipalService } from './run-principal.service';
+import { WorkflowAssistantService } from './workflow-assistant.service';
 import { WorkflowRunsController } from './workflow-runs.controller';
 import { WorkflowRunsService } from './workflow-runs.service';
 import { WorkflowsController } from './workflows.controller';
@@ -52,6 +53,7 @@ import { WorkflowsService } from './workflows.service';
     WorkflowMaintenanceService,
     WorkflowWorkersService,
     WorkflowsService,
+    WorkflowAssistantService,
     WorkflowRunsService,
   ],
   exports: [
